@@ -1,0 +1,93 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OM CCTV Admin Login</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ min-height:100vh;
+ display:flex;
+ justify-content:center;
+ align-items:center;
+ background:#080d18;
+ font-family:Arial,sans-serif;
+ color:white;
+ padding:20px;
+}
+.login{
+ width:100%;
+ max-width:380px;
+ background:#151f30;
+ padding:30px;
+ border-radius:15px;
+ box-shadow:0 10px 35px #0008;
+}
+h2{text-align:center;color:#25d366}
+input,button{
+ width:100%;
+ padding:13px;
+ margin:10px 0;
+ border-radius:7px;
+ border:1px solid #445;
+ font-size:16px;
+}
+input{background:#0c1422;color:white}
+button{
+ background:#25d366;
+ color:#06150b;
+ font-weight:bold;
+ cursor:pointer;
+}
+#msg{text-align:center;color:#ffbaba}
+</style>
+</head>
+<body>
+<div class="login">
+<h2>OM CCTV</h2>
+<h3>Admin Login</h3>
+
+<input type="email" id="email"
+placeholder="Admin Email">
+
+<input type="password" id="password"
+placeholder="Password">
+
+<button onclick="login()">Login</button>
+
+<p id="msg"></p>
+</div>
+
+<script type="module">
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+
+import { getAuth, signInWithEmailAndPassword }
+from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+
+const firebaseConfig = {
+  // यहाँ अपने Firebase Project की Config डालेंगे
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+window.login = async function(){
+ const email=document.getElementById("email").value;
+ const password=document.getElementById("password").value;
+ const msg=document.getElementById("msg");
+
+ try{
+  await signInWithEmailAndPassword(auth,email,password);
+  msg.textContent="Login Successful!";
+  window.location.href="dashboard.html";
+ }catch(error){
+  msg.textContent="Login Failed: "+error.message;
+ }
+};
+</script>
+</body>
+</html>
