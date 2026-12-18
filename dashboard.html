@@ -1,0 +1,213 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OM CCTV Admin Dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f1f5f9;color:#172033}
+header{background:#10243e;color:white;padding:18px;display:flex;justify-content:space-between;align-items:center}
+main{padding:18px;max-width:1100px;margin:auto}
+.card{background:white;padding:18px;border-radius:12px;margin:15px 0;box-shadow:0 2px 8px #0001}
+button{padding:10px 15px;border:0;border-radius:7px;background:#0877d1;color:white;cursor:pointer;margin:4px}
+.danger{background:#dc3545}
+input{padding:10px;border:1px solid #ccc;border-radius:6px;margin:5px;max-width:100%}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{padding:11px;border-bottom:1px solid #ddd;text-align:left}
+.tablewrap{overflow-x:auto}
+small{color:#64748b}
+</style>
+</head>
+<body>
+<header>
+  <strong>OM CCTV – Admin Panel</strong>
+  <button id="logout" style="display:none">Logout</button>
+</header>
+
+<main>
+  <section id="loading" class="card">जाँच हो रही है...</section>
+
+  <section id="dashboard" style="display:none">
+    <div class="card">
+      <h2>Welcome, Admin</h2>
+      <p>Customer Requests और Warranty Management</p>
+      <button onclick="loadRequests()">Refresh Requests</button>
+    </div>
+
+    <div class="card">
+      <h3>Customer Requests</h3>
+      <small>Requests Firestore में सेव होने पर यहाँ दिखाई देंगी।</small>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>नाम</th><th>मोबाइल</th><th>जानकारी</th>
+              <th>Payment</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="requests">
+            <tr><td colspan="5">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Customer Warranty Details</h3>
+      <input id="wname" placeholder="Customer Name">
+      <input id="wmobile" placeholder="Mobile Number">
+      <input id="wproduct" placeholder="Product / Camera">
+      <input id="wdate" type="date">
+      <input id="wexpiry" type="date">
+      <button onclick="saveWarranty()">Save Warranty</button>
+      <p id="wmessage"></p>
+    </div>
+
+    <div class="card">
+      <h3>Customer Bill</h3>
+      <input id="bname" placeholder="Customer Name">
+      <input id="bmobile" placeholder="Mobile Number">
+      <input id="bitem" placeholder="Service / Product">
+      <input id="bamount" type="number" placeholder="Amount ₹">
+      <button onclick="printBill()">Print / Save PDF</button>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import {
+ getFirestore,collection,getDocs,doc,updateDoc,deleteDoc,
+ addDoc,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+const firebaseConfig = {
+ apiKey: "AIzaSyDSmbnZnZnl2f-DLvzOdtZyExc3AjgbMPY",
+ authDomain: "om-cctv.firebaseapp.com",
+ projectId: "om-cctv",
+ storageBucket: "om-cctv.firebasestorage.app",
+ messagingSenderId: "87289992948",
+ appId: "1:87289992948:web:ecccc48edf40d9ad4d70a1",
+ measurementId: "G-YRPGKWRWVZ"
+};
+
+// अपने Firebase Admin UID की पुष्टि करके यहाँ रखें।
+const ADMIN_UID = "1VMw7lQ9SZa3dGYgkefRSakAkjA3";
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
+
+const loading=document.getElementById("loading");
+const dashboard=document.getElementById("dashboard");
+const logout=document.getElementById("logout");
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+   location.href="admin.html";
+   return;
+ }
+ if(user.uid!==ADMIN_UID){
+   await signOut(auth);
+   alert("आपको Admin access नहीं है।");
+   location.href="admin.html";
+   return;
+ }
+ loading.style.display="none";
+ dashboard.style.display="block";
+ logout.style.display="inline-block";
+ loadRequests();
+});
+
+logout.onclick=()=>signOut(auth);
+
+window.loadRequests=async()=>{
+ const tbody=document.getElementById("requests");
+ tbody.innerHTML="<tr><td colspan='5'>Loading...</td></tr>";
+ try{
+  const snap=await getDocs(collection(db,"customerRequests"));
+  tbody.innerHTML="";
+  if(snap.empty){
+   tbody.innerHTML="<tr><td colspan='5'>अभी कोई Request नहीं मिली।</td></tr>";
+   return;
+  }
+  snap.forEach(item=>{
+   const d=item.data();
+   const tr=document.createElement("tr");
+   const name=d.name||d.customerName||"";
+   const mobile=d.mobile||d.phone||"";
+   const info=d.message||d.cameraType||d.address||"";
+   const payment=d.paymentStatus||"Unpaid";
+   tr.innerHTML=`
+    <td>${safe(name)}</td>
+    <td>${safe(mobile)}</td>
+    <td>${safe(info)}</td>
+    <td>
+     <button data-id="${item.id}" data-status="${payment==="Paid"?"Unpaid":"Paid"}" class="paybtn">${safe(payment)}</button>
+    </td>
+    <td><button class="danger delbtn" data-id="${item.id}">Delete</button></td>`;
+   tbody.appendChild(tr);
+  });
+  tbody.querySelectorAll(".paybtn").forEach(btn=>{
+   btn.onclick=async()=>{
+    await updateDoc(doc(db,"customerRequests",btn.dataset.id),{
+     paymentStatus:btn.dataset.status
+    });
+    loadRequests();
+   };
+  });
+  tbody.querySelectorAll(".delbtn").forEach(btn=>{
+   btn.onclick=async()=>{
+    if(confirm("क्या आप यह Request Delete करना चाहते हैं?")){
+     await deleteDoc(doc(db,"customerRequests",btn.dataset.id));
+     loadRequests();
+    }
+   };
+  });
+ }catch(e){
+  tbody.innerHTML="<tr><td colspan='5'>Error: "+safe(e.message)+"</td></tr>";
+ }
+};
+
+function safe(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+window.saveWarranty=async()=>{
+ try{
+  await addDoc(collection(db,"warranties"),{
+   name:document.getElementById("wname").value,
+   mobile:document.getElementById("wmobile").value,
+   product:document.getElementById("wproduct").value,
+   startDate:document.getElementById("wdate").value,
+   expiryDate:document.getElementById("wexpiry").value,
+   createdAt:serverTimestamp()
+  });
+  document.getElementById("wmessage").textContent="Warranty Saved Successfully!";
+ }catch(e){
+  document.getElementById("wmessage").textContent="Error: "+e.message;
+ }
+};
+
+window.printBill=()=>{
+ const name=safe(document.getElementById("bname").value);
+ const mobile=safe(document.getElementById("bmobile").value);
+ const item=safe(document.getElementById("bitem").value);
+ const amount=safe(document.getElementById("bamount").value);
+ const w=window.open("","_blank");
+ if(!w){alert("Print window blocked. Pop-ups allow करें।");return;}
+ w.document.write(`<h2>OM CCTV Camera Repairing</h2>
+ <p>Customer: ${name}</p><p>Mobile: ${mobile}</p>
+ <p>Service / Product: ${item}</p><h3>Amount: ₹${amount}</h3>
+ <p>Thank you!</p>`);
+ w.document.close();
+ w.print();
+};
+</script>
+</body>
+</html>
